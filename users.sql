@@ -1,1 +1,0 @@
-SELECT "Id", "Callsign" FROM "Users";

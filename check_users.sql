@@ -1,1 +1,0 @@
-SELECT "Callsign", "PasswordHash" FROM "Users";
