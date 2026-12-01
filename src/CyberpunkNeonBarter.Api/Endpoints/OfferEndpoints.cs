@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using CyberpunkNeonBarter.Api.DTOs;
+using CyberpunkNeonBarter.Domain.Entities;
 using CyberpunkNeonBarter.Domain.Enums;
 using CyberpunkNeonBarter.Infrastructure.Data;
 using CyberpunkNeonBarter.Infrastructure.Repositories;
@@ -38,18 +39,7 @@ public static class OfferEndpoints
                 if (offer is null)
                     return Results.BadRequest(new { message = "Користувача з таким ID не існує" });
 
-                var response = new OfferResponse
-                {
-                    Id = offer.Id,
-                    UserId = offer.UserId,
-                    Type = offer.Type.ToString(),
-                    Category = offer.Category.ToString(),
-                    Quantity = offer.Quantity,
-                    Description = offer.Description,
-                    ExpiresAt = offer.ExpiresAt,
-                    Status = offer.Status.ToString(),
-                    CreatedAt = offer.CreatedAtUtc
-                };
+                var response = MapToResponse(offer);
                 return Results.Created($"/api/offers/{offer.Id}", response);
             }
             catch (ArgumentException ex)
@@ -58,7 +48,7 @@ public static class OfferEndpoints
             }
         }).WithName("CreateOffer").WithOpenApi();
 
-        // 2. Отримати власні оголошення (NEW)
+        // 2. Отримати власні оголошення
         group.MapGet("/my", async (
             BarterDbContext db,
             ClaimsPrincipal userClaim,
@@ -67,19 +57,8 @@ public static class OfferEndpoints
             var userIdStr = userClaim.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!Guid.TryParse(userIdStr, out var userId)) return Results.Unauthorized();
 
-            var offers = await db.Offers.AsNoTracking().Where(o => o.UserId == userId).ToListAsync(ct);
-            var response = offers.Select(offer => new OfferResponse
-            {
-                Id = offer.Id,
-                UserId = offer.UserId,
-                Type = offer.Type.ToString(),
-                Category = offer.Category.ToString(),
-                Quantity = offer.Quantity,
-                Description = offer.Description,
-                ExpiresAt = offer.ExpiresAt,
-                Status = offer.Status.ToString(),
-                CreatedAt = offer.CreatedAtUtc
-            });
+            var offers = await db.Offers.Include(o => o.User).AsNoTracking().Where(o => o.UserId == userId).ToListAsync(ct);
+            var response = offers.Select(MapToResponse);
             return Results.Ok(response);
         }).WithName("GetMyOffers").WithOpenApi();
 
@@ -87,18 +66,7 @@ public static class OfferEndpoints
         group.MapGet("/", async (IOfferRepository repo, CancellationToken ct) =>
         {
             var offers = await repo.GetAllAsync(ct);
-            var response = offers.Select(offer => new OfferResponse
-            {
-                Id = offer.Id,
-                UserId = offer.UserId,
-                Type = offer.Type.ToString(),
-                Category = offer.Category.ToString(),
-                Quantity = offer.Quantity,
-                Description = offer.Description,
-                ExpiresAt = offer.ExpiresAt,
-                Status = offer.Status.ToString(),
-                CreatedAt = offer.CreatedAtUtc
-            });
+            var response = offers.Select(MapToResponse);
             return Results.Ok(response);
         }).WithName("GetAllOffers").WithOpenApi();
 
@@ -108,18 +76,7 @@ public static class OfferEndpoints
             var offer = await repo.GetByIdAsync(id, ct);
             if (offer is null) return Results.NotFound(new { message = "Оголошення не знайдено" });
 
-            var response = new OfferResponse
-            {
-                Id = offer.Id,
-                UserId = offer.UserId,
-                Type = offer.Type.ToString(),
-                Category = offer.Category.ToString(),
-                Quantity = offer.Quantity,
-                Description = offer.Description,
-                ExpiresAt = offer.ExpiresAt,
-                Status = offer.Status.ToString(),
-                CreatedAt = offer.CreatedAtUtc
-            };
+            var response = MapToResponse(offer);
             return Results.Ok(response);
         }).WithName("GetOfferById").WithOpenApi();
 
@@ -135,5 +92,23 @@ public static class OfferEndpoints
         }).WithName("DeleteOffer").WithOpenApi();
 
         return app;
+    }
+
+    // Допоміжний метод для мапінгу (вирішує проблему дублювання)
+    private static OfferResponse MapToResponse(Offer offer)
+    {
+        return new OfferResponse
+        {
+            Id = offer.Id,
+            UserId = offer.UserId,
+            Type = offer.Type.ToString(),
+            Category = offer.Category.ToString(),
+            Quantity = offer.Quantity,
+            Description = offer.Description,
+            ExpiresAt = offer.ExpiresAt,
+            AuthorName = offer.User?.Callsign,
+            Status = offer.Status.ToString(),
+            CreatedAt = offer.CreatedAtUtc
+        };
     }
 }

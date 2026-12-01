@@ -32,7 +32,6 @@
         input[type="date"] { color-scheme: dark; }
         input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
         
-        /* Приховуємо елементи для гостей */
         .auth-only { display: none; }
     </style>
 </head>
@@ -41,7 +40,6 @@
     <div class="status" id="statusMessage">Статус: Не авторизовано</div>
 
     <div class="container">
-        <!-- Екран 0: Вітання -->
         <div class="panel active" id="welcomePanel">
             <h2>Ласкаво просимо до системи обміну</h2>
             <div class="btn-group">
@@ -49,7 +47,6 @@
             </div>
         </div>
 
-        <!-- Екран 1: Авторизація та Реєстрація -->
         <div class="panel" id="loginPanel">
             <h3>Вхід / Реєстрація</h3>
             <label>Логін (Username):</label>
@@ -63,13 +60,12 @@
             <button class="btn-back" onclick="showPanel('welcomePanel')">← Назад</button>
         </div>
 
-        <!-- Екран 2: Головне меню -->
         <div class="panel" id="mainMenuPanel">
             <h3>Головне меню</h3>
             <div class="btn-group">
-                <!-- Кнопки створення та профілю доступні лише авторизованим -->
                 <button class="auth-only" onclick="showPanel('createPanel')">Створити оголошення</button>
                 <button class="auth-only" onclick="showPanel('myProfilePanel'); loadMyOffers();">Мій профіль (Мої оголошення)</button>
+                <button class="auth-only" onclick="showPanel('myDealsPanel'); loadMyDeals();">Мої угоди</button>
                 <button class="auth-only btn-action" onclick="findCycle()">Знайти цикл обміну</button>
                 
                 <button onclick="showPanel('listPanel'); loadOffers();">Переглянути всі оголошення</button>
@@ -77,7 +73,6 @@
             </div>
         </div>
 
-        <!-- Екран 3: Створення оголошення -->
         <div class="panel panel-left" id="createPanel">
             <h3 style="text-align: center;">Створити оголошення</h3>
             <label>Тип:</label>
@@ -106,7 +101,6 @@
             <button class="btn-back" onclick="showPanel('mainMenuPanel')">← Назад до меню</button>
         </div>
 
-        <!-- Екран 4: Список всіх оголошень -->
         <div class="panel" id="listPanel">
             <h3>Всі оголошення в базі</h3>
             <label style="color: #00ffcc; font-weight: bold;">Фільтр за категорією:</label>
@@ -123,15 +117,20 @@
             <button class="btn-back" onclick="showPanel('mainMenuPanel')">← Назад до меню</button>
         </div>
 
-        <!-- Екран 5: Мій профіль -->
         <div class="panel" id="myProfilePanel">
             <h3>Мої оголошення</h3>
             <div id="myOffersList"><p>Завантаження...</p></div>
             <button class="btn-back" onclick="showPanel('mainMenuPanel')">← Назад до меню</button>
         </div>
+
+        <div class="panel" id="myDealsPanel">
+            <h3>Мої угоди (Бартерні цикли)</h3>
+            <div id="myDealsList"><p>Завантаження...</p></div>
+            <button class="btn-back" onclick="showPanel('mainMenuPanel')">← Назад до меню</button>
+        </div>
     </div>
 
-    <script src="js/api-client.js?v=5"></script>
+    <script src="js/api-client.js?v=8"></script>
     <script>
         function updateUIForAuth() {
             const statusMsg = document.getElementById('statusMessage');
@@ -148,7 +147,6 @@
             }
         }
 
-        // Перевіряємо стан при завантаженні сторінки
         window.onload = updateUIForAuth;
 
         function showPanel(panelId) {
@@ -232,17 +230,27 @@
                 }
                 
                 if (offers.length === 0) {
-                    listContainer.innerHTML = "<p>Оголошень поки немає.</p>";
+                    listContainer.innerHTML = "<p>Активних оголошень поки немає.</p>";
                     return;
                 }
                 offers.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
                 let html = "<table>";
-                html += "<tr><th>Дата</th><th>Тип</th><th>Категорія</th><th>К-сть</th><th>Опис</th><th>Термін дії</th><th>Статус</th></tr>";
+                html += "<tr><th>Дата</th><th>Автор</th><th>Тип</th><th>Категорія</th><th>К-сть</th><th>Опис</th><th>Термін дії</th><th>Статус</th></tr>";
                 offers.forEach(o => {
                     const date = new Date(o.createdAt).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                     const expDate = o.expiresAt ? new Date(o.expiresAt).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
-                    html += `<tr><td>${date}</td><td>${o.type}</td><td>${o.category}</td><td>${o.quantity}</td><td>${o.description || '-'}</td><td>${expDate}</td><td style="color: ${o.status === 'Active' ? '#00ffcc' : '#ff0000'}">${o.status}</td></tr>`;
+                    
+                    html += `<tr>
+                        <td>${date}</td>
+                        <td style="color: #ff00ff; font-weight: bold;">${o.authorName || 'Невідомий'}</td>
+                        <td>${o.type}</td>
+                        <td>${o.category}</td>
+                        <td>${o.quantity}</td>
+                        <td>${o.description || '-'}</td>
+                        <td>${expDate}</td>
+                        <td style="color: #00ffcc">${o.status}</td>
+                    </tr>`;
                 });
                 html += "</table>";
                 listContainer.innerHTML = html;
@@ -263,16 +271,103 @@
                     return;
                 }
                 
+                // Сортуємо: спочатку активні, потім архівні
+                offers.sort((a, b) => {
+                    if (a.status === 'Active' && b.status !== 'Active') return -1;
+                    if (a.status !== 'Active' && b.status === 'Active') return 1;
+                    return 0;
+                });
+
                 let html = "<table>";
                 html += "<tr><th>Тип</th><th>Категорія</th><th>К-сть</th><th>Опис</th><th>Статус</th></tr>";
+                
                 offers.forEach(o => {
-                    html += `<tr><td>${o.type}</td><td>${o.category}</td><td>${o.quantity}</td><td>${o.description || '-'}</td><td style="color: ${o.status === 'Active' ? '#00ffcc' : '#ff0000'}">${o.status}</td></tr>`;
+                    const isActive = o.status === 'Active';
+                    const statusColor = isActive ? '#00ffcc' : '#888888'; // Сірий для архіву
+                    const statusText = isActive ? 'Активне' : 'Архів (Завершено)';
+                    const rowStyle = isActive ? '' : 'style="opacity: 0.6;"';
+
+                    html += `<tr ${rowStyle}>
+                        <td>${o.type}</td>
+                        <td>${o.category}</td>
+                        <td>${o.quantity}</td>
+                        <td>${o.description || '-'}</td>
+                        <td style="color: ${statusColor}">${statusText}</td>
+                    </tr>`;
                 });
                 html += "</table>";
                 listContainer.innerHTML = html;
             } catch (e) {
                 listContainer.innerHTML = `<p style="color: #ff0000;">Помилка: ${e.message}</p>`;
             }
+        }
+
+        async function loadMyDeals() {
+            if (!apiClient.token) return;
+            const listContainer = document.getElementById('myDealsList');
+            listContainer.innerHTML = "<p>Завантаження...</p>";
+
+            try {
+                let deals = await apiClient.getMyDeals();
+                if (deals.length === 0) {
+                    listContainer.innerHTML = "<p>У вас немає активних або завершених угод.</p>";
+                    return;
+                }
+                
+                let html = "<table>";
+                html += "<tr><th>ID угоди</th><th>Дата створення</th><th>Статус</th><th>Моє підтвердження</th><th>Дії</th></tr>";
+                
+                deals.forEach(d => {
+                    const date = new Date(d.createdAt).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+                    let actions = "-";
+                    if (d.status === "Proposed" || d.status === "PendingConfirmations") {
+                        actions = `
+                            <button onclick="handleConfirmDeal('${d.dealId}')" style="padding: 5px; font-size: 12px; margin: 0; background: #00ffcc; color: #000;">Підтвердити</button>
+                            <button onclick="handleCancelDeal('${d.dealId}')" style="padding: 5px; font-size: 12px; margin: 5px 0; background: #ff0000; color: #fff;">Скасувати</button>
+                        `;
+                    }
+
+                    let confirmedBadge = d.myConfirmation ? "✅ Так" : "⏳ Ні";
+                    let statusColor = d.status === "Completed" ? "#888888" : "#00ffcc";
+
+                    html += `<tr>
+                        <td style="font-size: 10px;">${d.dealId.substring(0,8)}...</td>
+                        <td>${date}</td>
+                        <td style="color: ${statusColor}">${d.status}</td>
+                        <td>${confirmedBadge}</td>
+                        <td>${actions}</td>
+                    </tr>`;
+                });
+                html += "</table>";
+                listContainer.innerHTML = html;
+            } catch (e) {
+                listContainer.innerHTML = `<p style="color: #ff0000;">Помилка: ${e.message}</p>`;
+            }
+        }
+
+        async function handleConfirmDeal(dealId) {
+            try {
+                const success = await apiClient.confirmDeal(dealId);
+                if(success) {
+                    alert("Ви підтвердили участь!");
+                    loadMyDeals();
+                } else {
+                    alert("Не вдалося підтвердити.");
+                }
+            } catch(e) { alert(e.message); }
+        }
+
+        async function handleCancelDeal(dealId) {
+            if(!confirm("Ви впевнені, що хочете скасувати цю угоду?")) return;
+            try {
+                const success = await apiClient.cancelDeal(dealId);
+                if(success) {
+                    alert("Угоду скасовано!");
+                    loadMyDeals();
+                } else {
+                    alert("Не вдалося скасувати.");
+                }
+            } catch(e) { alert(e.message); }
         }
 
         async function findCycle() {

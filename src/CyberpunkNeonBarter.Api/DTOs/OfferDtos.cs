@@ -21,6 +21,9 @@ public class OfferResponse
     public int Quantity { get; set; }
     public string? Description { get; set; }
     public DateTime? ExpiresAt { get; set; }
+    
+    public string? AuthorName { get; set; } 
+    
     public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
 }

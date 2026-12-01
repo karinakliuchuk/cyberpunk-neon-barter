@@ -1,4 +1,5 @@
 using CyberpunkNeonBarter.Domain.Entities;
+using CyberpunkNeonBarter.Domain.Enums;
 using CyberpunkNeonBarter.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,7 @@ public class OfferRepository(BarterDbContext db) : IOfferRepository
     }
 
     public async Task<Offer?> GetByIdAsync(Guid id, CancellationToken ct) =>
-        await db.Offers.FindAsync([id], ct);
+        await db.Offers.Include(o => o.User).FirstOrDefaultAsync(o => o.Id == id, ct);
 
     public async Task UpdateAsync(Offer offer, CancellationToken ct)
     {
@@ -27,6 +28,9 @@ public class OfferRepository(BarterDbContext db) : IOfferRepository
 
     public async Task<IEnumerable<Offer>> GetAllAsync(CancellationToken ct = default)
     {
-        return await db.Offers.ToListAsync(ct);
+        return await db.Offers
+            .Include(o => o.User)
+            .Where(o => o.Status == OfferStatus.Active) 
+            .ToListAsync(ct);
     }
 }
