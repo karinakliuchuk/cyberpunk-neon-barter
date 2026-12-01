@@ -47,6 +47,7 @@ public static class OfferEndpoints
                     Quantity = offer.Quantity,
                     Description = offer.Description,
                     ExpiresAt = offer.ExpiresAt,
+                    AuthorName = offer.User?.Callsign,
                     Status = offer.Status.ToString(),
                     CreatedAt = offer.CreatedAtUtc
                 };
@@ -58,7 +59,7 @@ public static class OfferEndpoints
             }
         }).WithName("CreateOffer").WithOpenApi();
 
-        // 2. Отримати власні оголошення (NEW)
+        // 2. Отримати власні оголошення
         group.MapGet("/my", async (
             BarterDbContext db,
             ClaimsPrincipal userClaim,
@@ -67,7 +68,7 @@ public static class OfferEndpoints
             var userIdStr = userClaim.FindFirstValue(ClaimTypes.NameIdentifier);
             if (!Guid.TryParse(userIdStr, out var userId)) return Results.Unauthorized();
 
-            var offers = await db.Offers.AsNoTracking().Where(o => o.UserId == userId).ToListAsync(ct);
+            var offers = await db.Offers.Include(o => o.User).AsNoTracking().Where(o => o.UserId == userId).ToListAsync(ct);
             var response = offers.Select(offer => new OfferResponse
             {
                 Id = offer.Id,
@@ -77,6 +78,7 @@ public static class OfferEndpoints
                 Quantity = offer.Quantity,
                 Description = offer.Description,
                 ExpiresAt = offer.ExpiresAt,
+                AuthorName = offer.User?.Callsign,
                 Status = offer.Status.ToString(),
                 CreatedAt = offer.CreatedAtUtc
             });
@@ -96,6 +98,7 @@ public static class OfferEndpoints
                 Quantity = offer.Quantity,
                 Description = offer.Description,
                 ExpiresAt = offer.ExpiresAt,
+                AuthorName = offer.User?.Callsign,
                 Status = offer.Status.ToString(),
                 CreatedAt = offer.CreatedAtUtc
             });
@@ -117,6 +120,7 @@ public static class OfferEndpoints
                 Quantity = offer.Quantity,
                 Description = offer.Description,
                 ExpiresAt = offer.ExpiresAt,
+                AuthorName = offer.User?.Callsign,
                 Status = offer.Status.ToString(),
                 CreatedAt = offer.CreatedAtUtc
             };

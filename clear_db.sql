@@ -1,0 +1,2 @@
+DELETE FROM "Offers";
+DELETE FROM "Users";

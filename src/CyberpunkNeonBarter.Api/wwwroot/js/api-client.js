@@ -8,7 +8,6 @@ class BarterApiClient {
         const response = await fetch(`${this.baseUrl}/api/auth/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            // ВИПРАВЛЕНО: тепер надсилаємо callsign
             body: JSON.stringify({ callsign: username, password: password })
         });
         
@@ -23,7 +22,6 @@ class BarterApiClient {
         const response = await fetch(`${this.baseUrl}/api/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            // ВИПРАВЛЕНО: тепер надсилаємо callsign
             body: JSON.stringify({ callsign: username, password: password })
         });
         
@@ -88,6 +86,33 @@ class BarterApiClient {
         } else {
             return { ok: false, status: response.status, text: await response.text() };
         }
+    }
+
+    async getMyDeals() {
+        if (!this.token) throw new Error('Спочатку увійдіть!');
+        const response = await fetch(`${this.baseUrl}/api/deals/my`, {
+            headers: { 'Authorization': `Bearer ${this.token}` }
+        });
+        if (!response.ok) throw new Error('Помилка завантаження угод');
+        return await response.json();
+    }
+
+    async confirmDeal(dealId) {
+        if (!this.token) throw new Error('Спочатку увійдіть!');
+        const response = await fetch(`${this.baseUrl}/api/deals/${dealId}/confirm`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${this.token}` }
+        });
+        return response.ok;
+    }
+
+    async cancelDeal(dealId) {
+        if (!this.token) throw new Error('Спочатку увійдіть!');
+        const response = await fetch(`${this.baseUrl}/api/deals/${dealId}/cancel`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${this.token}` }
+        });
+        return response.ok;
     }
 }
 
