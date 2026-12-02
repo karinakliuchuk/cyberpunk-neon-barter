@@ -81,3 +81,48 @@
 | UC-02 | [activity-uc-02.md](../model/activity-uc-02.md) | Артем (Architect) |
 | UC-03 | [activity-uc-03.md](../model/activity-uc-03.md) | Каріна (Integrator) |
 | UC-04 | [activity-uc-04.md](../model/activity-uc-04.md) | Настя (QA) |
+
+---
+
+## 6. Діаграма компонентів (Component Diagram)
+
+```mermaid
+flowchart LR
+    classDef component fill:#e1f5fe,stroke:#0288d1,stroke-width:2px;
+    classDef db fill:#e8f5e9,stroke:#388e3c,stroke-width:2px;
+
+    Client["Клієнт (SPA / Browser)"]:::component
+    API["CyberpunkNeonBarter.Api"]:::component
+    DB[("База даних (PostgreSQL)")]:::db
+
+    Client -- "HTTP GET/POST" --> API
+    API -- "EF Core (SQL Queries)" --> DB
+```
+
+---
+
+## 7. Діаграма розгортання (Deployment Diagram)
+
+```mermaid
+flowchart TB
+    %% Стилі
+    classDef node fill:#f3e5f5,stroke:#8e24aa,stroke-width:2px,min-width:200px;
+    classDef internal fill:#ffffff,stroke:#333,stroke-width:1px,min-width:150px;
+
+    subgraph ClientNode ["Клієнтський пристрій<br>(Browser/Mobile)"]
+        UI["Веб-застосунок<br>(Клієнт)"]:::internal
+    end
+
+    subgraph AppServerNode ["Сервер застосунків<br>(Docker Host)"]
+        API["API Контейнер<br>(Kestrel)"]:::internal
+    end
+
+    subgraph DBServerNode ["Сервер баз даних"]
+        DB[("PostgreSQL")]:::internal
+    end
+
+    ClientNode -- "Мережа<br>(HTTPS / 443)" --> AppServerNode
+    AppServerNode -- "Внутрішня мережа<br>(TCP / 5432)" --> DBServerNode
+
+    class ClientNode,AppServerNode,DBServerNode node;
+```
