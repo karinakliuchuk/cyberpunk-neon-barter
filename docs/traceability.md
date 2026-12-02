@@ -34,3 +34,12 @@
 |---|---|---|---|
 | `OfferEndpointsTests` | Характеризаційні тести API оголошень: створення, читання за Id і списком, відмова при `quantity = 0`, відмова без токена, невідомий Id. Фіксують поведінку сервера до та після рефакторингу клієнта | FR-01, NFR-03 | `tests/CyberpunkNeonBarter.Tests/Integration/OfferEndpointsTests.cs` |
 | `BarterApiClient` | Клієнтський Фасад (шаблон Facade): єдине місце для всіх `fetch`-запитів до API, `index.html` викликає лише його методи | FR-01 (UC-01) та інші виклики API з клієнта | `src/CyberpunkNeonBarter.Api/wwwroot/js/api-client.js` |
+
+## 5. Перевірки якості (спринт S5, ЛР №9)
+
+| Артефакт | Призначення | Пов'язані вимоги | Файл / посилання |
+|---|---|---|---|
+| Статичний аналіз SonarCloud | Пошук проблем супроводжуваності та надійності. Виправлено `Number.parseInt` у `index.html` та `await app.RunAsync()` у `Program.cs`; повторний аналіз підтверджує стан повідомлень | Супроводжуваність (профіль якості); FR-01 (форма створення оголошення в `index.html`) | `docs/quality/evidence/static-results.md`, <посилання на повторний аналіз> |
+| Регресійні перевірки після виправлень | Наявні інтеграційні тести API запускають застосунок через `WebApplicationFactory` (покривають `Program.cs`) і підтверджують, що виправлення не порушило FR-01 та NFR-03 | FR-01, NFR-03 | `tests/CyberpunkNeonBarter.Tests/Integration/OfferEndpointsTests.cs`, `AuthTests.cs`, <запуск CI для PR> |
+| Вимірювання `GET /api/offers` (JMeter) | Критерій p95 ≤ 500 мс на 200 послідовних запитах; результат фіксує Артем | Ефективність виконання (профіль якості) | `docs/quality/profile.md`, <файл `.jmx` / `.jtl`> |
+

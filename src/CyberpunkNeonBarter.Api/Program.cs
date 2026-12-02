@@ -126,6 +126,6 @@ app.MapCycleEndpoints();
 app.MapDealEndpoints();    
 app.MapOfferEndpoints();   
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program { }
