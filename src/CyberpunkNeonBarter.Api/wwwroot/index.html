@@ -195,9 +195,9 @@
             const expiresAtIso = dateInput ? new Date(dateInput).toISOString() : null;
 
             const data = {
-                type: parseInt(document.getElementById('type').value),
-                category: parseInt(document.getElementById('category').value),
-                quantity: parseInt(document.getElementById('quantity').value),
+                type: Number.parseInt(document.getElementById('type').value),
+                category: Number.parseInt(document.getElementById('category').value),
+                quantity: Number.parseInt(document.getElementById('quantity').value),
                 description: document.getElementById('description').value,
                 expiresAt: expiresAtIso
             };
@@ -224,7 +224,7 @@
 
             try {
                 let offers = await apiClient.getOffers();
-                const selectedCategory = parseInt(document.getElementById('filterCategory').value);
+                const selectedCategory = Number.parseInt(document.getElementById('filterCategory').value);
                 if (selectedCategory !== -1) {
                     offers = offers.filter(o => o.category === getCategoryName(selectedCategory));
                 }
