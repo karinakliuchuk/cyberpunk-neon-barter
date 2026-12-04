@@ -186,3 +186,85 @@ dotnet test tests/CyberpunkNeonBarter.Tests/CyberpunkNeonBarter.Tests.csproj
 | POST | `/api/auth/register` | Реєстрація (хешування пароля) | Усі |
 | POST | `/api/auth/login` | Вхід, повертає JWT | Усі |
 | GET | `/api/offers/my` | Оголошення поточного користувача | JWT |
+
+---
+
+## Запуск випуску з ZIP-архіву (v2.1.0)
+
+Ця інструкція для запуску готового пакета `product-2.1.0.zip` без вихідного коду. Пакет створено командою `dotnet publish` для API; клієнтська частина (`wwwroot`, HTML/JS) входить до нього й роздається самим сервером.
+
+**Версія:** v2.1.0 · **Коміт:** `<ідентифікатор коміту>` · **SHA-256 архіву:** `<значення з Get-FileHash>`
+
+### Вимоги
+
+- Windows 10/11 (команди нижче для PowerShell), Linux або macOS з відповідними змінами синтаксису змінних.
+- **.NET 9 Runtime (ASP.NET Core Runtime 9.0)**, якщо пакет збірано з залежністю від середовища. Якщо пакет автономний (self-contained), .NET встановлювати не потрібно, але він працює лише на тій ОС і архітектурі, для яких його збірано.
+- **PostgreSQL 16 або новіший**. Найпростіше запустити його в Docker (Docker Desktop).
+- Вільні порти 5432 (база) і 5254 (сервер).
+
+### 1. Розпакувати архів
+
+```powershell
+New-Item -ItemType Directory -Force C:\barter\release | Out-Null
+Expand-Archive -Path .\product-2.1.0.zip -DestinationPath C:\barter\release
+```
+
+Перед цим можна звірити контрольну суму й порівняти її з наведеною вище:
+
+```powershell
+Get-FileHash -Path .\product-2.1.0.zip -Algorithm SHA256
+```
+
+### 2. Запустити базу даних
+
+Для тестового запуску використовуйте окремий контейнер і окрему базу (файл `docker-compose.yaml` з репозиторію для цього не потрібен: він посилається на зовнішній том розробника):
+
+```powershell
+docker run -d --name barter-test-db -p 5432:5432 `
+  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=<ваш-пароль> `
+  -e POSTGRES_DB=CyberpunkNeonBarter postgres:16
+```
+
+### 3. Створити таблиці
+
+Сервер не створює таблиці сам. Застосуйте SQL-скрипт міграцій, який входить до пакета (`migrate.sql`, ідемпотентний, його можна запускати повторно):
+
+```powershell
+Get-Content C:\barter\release\migrate.sql | docker exec -i barter-test-db psql -U postgres -d CyberpunkNeonBarter
+```
+
+### 4. Налаштувати сервер
+
+Адресу бази, секрет JWT і порт задають змінними середовища (подвійне підкреслення замінює двокрапку в ключі конфігурації). Вони перевизначають значення з `appsettings.json`:
+
+```powershell
+$env:ConnectionStrings__Barter = "Host=localhost;Port=5432;Database=CyberpunkNeonBarter;Username=postgres;Password=<ваш-пароль>"
+$env:JwtSettings__Secret = "<довільний-рядок-щонайменше-32-символи>"
+$env:ASPNETCORE_URLS = "http://localhost:5254"
+```
+
+Змінні діють лише в поточному вікні PowerShell, тому сервер запускайте з нього ж.
+
+### 5. Запустити сервер
+
+```powershell
+cd C:\barter\release
+dotnet CyberpunkNeonBarter.Api.dll
+```
+
+Для автономного пакета запустіть виконуваний файл `CyberpunkNeonBarter.Api.exe`. Очікуваний результат: у консолі рядок `Now listening on: http://localhost:5254`.
+
+### 6. Відкрити клієнт і перевірити роботу
+
+1. Відкрийте в браузері `http://localhost:5254/`.
+2. Перевірка стану API: `http://localhost:5254/health` має повернути `{"status":"healthy","database":"postgres"}`.
+3. Основний сценарій: увійдіть (**«Увійти в систему»**), створіть оголошення, відкрийте **«Переглянути всі оголошення»** і переконайтеся, що воно в списку.
+4. Зупиніть сервер (`Ctrl+C`), запустіть знову з тими самими змінними й перевірте, що оголошення збереглося.
+
+### Відомі обмеження
+
+- Swagger UI доступний лише в режимі `Development`, тому в пакеті випуску сторінки `/swagger` немає.
+- У `appsettings.json` пакета лежать значення для розробки. Для запуску за межами тестового середовища завжди перевизначайте пароль бази та секрет JWT змінними, як у кроці 4.
+- HTTPS не налаштовано; сервер працює за HTTP на локальній адресі.
+- Відомі невирішені проблеми кандидата перелічені у записі результатів випуску: `<посилання>`.
+
